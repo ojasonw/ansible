@@ -90,3 +90,4 @@ ansible-playbook -i inventory/hosts.yml playbooks/get_argocd_pass.yml -l <host>
 | `k3s_version` | Versão do k3s (padrão: `v1.30.0+k3s1`) |
 | `argocd_version` | Versão do ArgoCD (padrão: `v3.3.0`) |
 | `homelab_gitops_repo` | Repo GitOps fonte de verdade |
+| `cloudflared_tunnel` | Se `true` (padrão), o Service do ingress-nginx é `ClusterIP` (tráfego externo entra via Cloudflare Tunnel, não pelas portas 80/443 do host). Se `false`, cria `LoadBalancer` de verdade via klipper-lb |

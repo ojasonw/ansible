@@ -16,6 +16,7 @@
     k3s_version: "v1.30.0+k3s1"
     argocd_version: "v3.3.0"
     homelab_gitops_repo: "https://github.com/ojasonw/homelab-gitops.git"
+    cloudflared_tunnel: true
 
     infisical_client_id: !vault |
           $ANSIBLE_VAULT;1.1;AES256
@@ -155,7 +156,7 @@
       delay: 10
       changed_when: false
 
-    - name: "Cria Service ClusterIP do ingress-nginx"
+    - name: "Cria Service ClusterIP do ingress-nginx (cloudflared_tunnel=true)"
       ansible.builtin.shell: |
         cat <<'EOF' | kubectl --kubeconfig {{ remote_kubeconfig }} apply -f -
         apiVersion: v1
@@ -180,6 +181,35 @@
           type: ClusterIP
         EOF
       changed_when: true
+      when: cloudflared_tunnel | default(true) | bool
+
+    - name: "Cria Service LoadBalancer do ingress-nginx (cloudflared_tunnel=false)"
+      ansible.builtin.shell: |
+        cat <<'EOF' | kubectl --kubeconfig {{ remote_kubeconfig }} apply -f -
+        apiVersion: v1
+        kind: Service
+        metadata:
+          name: ingress-nginx-controller-loadbalancer
+          namespace: ingress-nginx
+        spec:
+          selector:
+            app.kubernetes.io/component: controller
+            app.kubernetes.io/instance: ingress-nginx
+            app.kubernetes.io/name: ingress-nginx
+          ports:
+          - name: http
+            port: 80
+            protocol: TCP
+            targetPort: 80
+          - name: https
+            port: 443
+            protocol: TCP
+            targetPort: 443
+          type: LoadBalancer
+          externalTrafficPolicy: Local
+        EOF
+      changed_when: true
+      when: not (cloudflared_tunnel | default(true) | bool)
 
     - name: "Remove webhook do ingress-nginx"
       ansible.builtin.shell: >
