@@ -6,8 +6,8 @@
 #   ansible-playbook -i inventory/hosts.yml playbooks/setup-k3s.yml -e target=dev
 #   ansible-playbook -i inventory/hosts.yml playbooks/setup-k3s.yml -e target=homolog
 
-- name: "k3s + ArgoCD bootstrap"
-  hosts: "{{ target }}"
+- name: k3s + ArgoCD bootstrap
+  hosts: all
   become: true
   gather_facts: true
 

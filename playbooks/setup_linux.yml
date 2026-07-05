@@ -39,18 +39,18 @@
         docker_service_state: started
         docker_service_enabled: true
 
-    - role: ansible-node-exporter
-      tags:
-        - node_exporter
+    # - role: ansible-node-exporter
+    #   tags:
+    #     - node_exporter
   
-    - role: vmagent
-      tags:
-        - vmagent
+    # - role: vmagent
+    #   tags:
+    #     - vmagent
 
-    - role: golang
-      tags:
-        - golang
-      when: blackbox_service | default(false) | bool
+    # - role: golang
+    #   tags:
+    #     - golang
+    #   when: blackbox_service | default(false) | bool
 
     - role: blackbox-exporter
       tags:

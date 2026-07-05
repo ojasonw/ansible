@@ -1,0 +1,13 @@
+---
+- name: Definir hostname da VM conforme inventário
+  hostname:
+    name: "{{ inventory_hostname }}"
+  become: true
+
+- name: Garantir hostname resolvível em /etc/hosts (127.0.1.1)
+  lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.1\.1\s'
+    line: "127.0.1.1\t{{ inventory_hostname }}"
+    state: present
+  become: true

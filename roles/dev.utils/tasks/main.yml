@@ -1,3 +1,8 @@
+- name: Definir hostname da VM conforme inventário
+  include_tasks: set_hostname.yml
+  tags:
+    - hostname
+
 - name: Check DNS resolution
   include_tasks: dns_checker.yml
   when: ansible_architecture != "aarch64"
