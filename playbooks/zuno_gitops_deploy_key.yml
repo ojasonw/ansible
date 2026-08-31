@@ -1,0 +1,56 @@
+---
+# Registers the read-only SSH deploy key for zuno-webapp/zuno-gitops as an
+# ArgoCD repository Secret. Deliberately NOT managed via ExternalSecret/
+# Infisical like the app's own secrets — same reasoning as the Cloudflare
+# tunnel secret (cloudflare_zunosite_secret.yml): ArgoCD reading this repo
+# is a prerequisite for the whole Infisical/GitOps chain to function, so
+# the credential that makes that possible can't itself depend on that
+# chain. Sourced from ansible-vault instead (host_vars/zuno-app/vault.yml,
+# var vault_zuno_gitops_deploy_key — loaded automatically for this host,
+# no vars: block needed).
+#
+# Label injection: the ArgoCD repository Secret needs the label
+# argocd.argoproj.io/secret-type=repository. Rather than piping the
+# kubectl-generated YAML through Jinja's from_yaml/combine/to_nice_yaml
+# (fragile: risks reordering/reformatting a manifest that embeds a
+# multi-line private key, and none of those filters are needed just to
+# add one label), we pipe the manifest through a second kubectl command:
+# `kubectl label --local -f - ... --dry-run=client -o yaml`. Both steps
+# stay in kubectl's own YAML machinery end-to-end, so the private key
+# text is never touched by Jinja/YAML parsing on the Ansible side.
+#
+# Uses plain `kubectl` shell commands (not kubernetes.core.k8s) so we
+# don't need to install the `kubernetes` python library on the target
+# host — matches the pattern in cloudflare_zunosite_secret.yml.
+- name: Register zuno-gitops deploy key as ArgoCD repository secret
+  hosts: zuno-app
+  gather_facts: false
+  tasks:
+    - name: Render zuno-gitops-repo secret manifest and inject ArgoCD repository label
+      shell: >
+        kubectl create secret generic zuno-gitops-repo
+        --namespace argocd
+        --from-literal=type=git
+        --from-literal=url=git@github.com:zuno-webapp/zuno-gitops.git
+        --from-literal=sshPrivateKey="{{ vault_zuno_gitops_deploy_key }}"
+        --dry-run=client -o yaml
+        | kubectl label -f - argocd.argoproj.io/secret-type=repository --local --dry-run=client -o yaml
+      register: secret_manifest
+      changed_when: false
+      no_log: true
+
+    - name: Write secret manifest to a temp file
+      ansible.builtin.copy:
+        content: "{{ secret_manifest.stdout }}"
+        dest: /tmp/zuno-gitops-repo-secret.yaml
+        mode: "0600"
+      no_log: true
+
+    - name: Apply the secret
+      command: kubectl apply -f /tmp/zuno-gitops-repo-secret.yaml
+      no_log: true
+
+    - name: Remove temp manifest
+      ansible.builtin.file:
+        path: /tmp/zuno-gitops-repo-secret.yaml
+        state: absent
