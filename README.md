@@ -91,3 +91,25 @@ ansible-playbook -i inventory/hosts.yml playbooks/get_argocd_pass.yml -l <host>
 | `argocd_version` | Versão do ArgoCD (padrão: `v3.3.0`) |
 | `homelab_gitops_repo` | Repo GitOps fonte de verdade |
 | `cloudflared_tunnel` | Se `true` (padrão), o Service do ingress-nginx é `ClusterIP` (tráfego externo entra via Cloudflare Tunnel, não pelas portas 80/443 do host). Se `false`, cria `LoadBalancer` de verdade via klipper-lb |
+
+## Gotchas de ambiente conhecidos
+
+Achados rodando `playbooks/zuno_gitops_deploy_key.yml` numa máquina com
+`ansible-core 2.20.5` (Homebrew, macOS) — podem se repetir em qualquer
+playbook que dependa de `host_vars/`, não é específico deste arquivo:
+
+- **`ansible-playbook` não carrega `host_vars/<host>/` automaticamente
+  nesse ambiente** (`ansible -m debug` ad-hoc carrega normalmente — só o
+  modo playbook falha). Afeta qualquer var vinda de lá, inclusive as já em
+  produção (`vault_cloudflare_zunosite_api_token` etc.), não só vars novas.
+  Contorno: passar o arquivo de vars explícito via extra-vars —
+  `ansible-playbook ... -e "@host_vars/<host>/vault.yml"`. Causa raiz não
+  investigada a fundo (suspeita: mudança de comportamento do vars plugin
+  `host_group_vars` numa versão recente do ansible-core); se reproduzir em
+  outra máquina/versão, some sozinho.
+- **`ansible-vault`/`ansible-playbook` recusam rodar com stdio
+  não-bloqueante** (`ERROR: Ansible requires blocking IO on stdin/stdout/
+  stderr`) — comum em shells não-interativos/wrappers de automação.
+  Contorno: limpar a flag `O_NONBLOCK` das fds 0/1/2 antes de chamar
+  (`python3 -c "import fcntl,os; [fcntl.fcntl(fd, fcntl.F_SETFL, fcntl.fcntl(fd, fcntl.F_GETFL) & ~os.O_NONBLOCK) for fd in (0,1,2)]"`)
+  ou rodar via `script -q /dev/null ansible-playbook ...` pra forçar um pty.
