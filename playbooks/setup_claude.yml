@@ -1,0 +1,37 @@
+---
+# Instala o Claude Code (instalador nativo oficial) para o ansible_user.
+# O login é manual: `ssh <user>@<host>`, depois `claude` e /login.
+#
+#   ansible-playbook -i inventory/hosts.yml playbooks/setup_claude.yml -l llm-executor
+- name: Claude Code
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Pacotes usados pelo Claude Code no dia a dia
+      become: true
+      ansible.builtin.apt:
+        name:
+          - curl
+          - git
+          - jq
+          - ripgrep
+          - tmux
+        state: present
+        update_cache: true
+
+    - name: Instalar Claude Code
+      ansible.builtin.shell: |
+        set -o pipefail
+        curl -fsSL https://claude.ai/install.sh | bash
+      args:
+        executable: /bin/bash
+        creates: "/home/{{ ansible_user }}/.local/bin/claude"
+
+    - name: Versão instalada
+      ansible.builtin.command: "/home/{{ ansible_user }}/.local/bin/claude --version"
+      register: claude_version
+      changed_when: false
+
+    - name: Mostrar versão
+      ansible.builtin.debug:
+        msg: "{{ claude_version.stdout }}"
