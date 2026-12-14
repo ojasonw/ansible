@@ -38,6 +38,11 @@
         docker_service_manage: true
         docker_service_state: started
         docker_service_enabled: true
+        # o dockerd (Go) dá "TLS handshake timeout" no registry-1.docker.io a partir da LAN,
+        # mas curl funciona; o mirror do Google evita o problema
+        docker_daemon_options:
+          registry-mirrors:
+            - https://mirror.gcr.io
 
     # - role: ansible-node-exporter
     #   tags:
