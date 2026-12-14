@@ -1,0 +1,4 @@
+---
+# Ligado por host no inventário com `monitoring_agent: true` (padrão: false, ver setup_linux.yml).
+vmagent_version: v1.119.0
+victoriametrics_write_url: http://192.168.1.201:8428/api/v1/write

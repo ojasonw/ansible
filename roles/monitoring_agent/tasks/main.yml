@@ -1,0 +1,87 @@
+---
+# node-exporter + vmagent nativos (systemd, sem Docker) para VMs fora do k3s.
+# Envia para o VictoriaMetrics da monitoring com instance=<inventory_hostname> e
+# job=node-exporter: os mesmos labels dos satélites k3s (infra/node-exporter no homelab-gitops).
+
+- name: node-exporter (pacote da distro, já sobe como serviço na :9100)
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    state: present
+    update_cache: true
+
+- name: Arquitetura do binário do vmagent
+  ansible.builtin.set_fact:
+    vmagent_arch: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}[ansible_architecture] }}"
+
+- name: Diretório da versão do vmagent
+  ansible.builtin.file:
+    path: "/opt/vmagent/{{ vmagent_version }}"
+    state: directory
+    mode: "0755"
+
+- name: Baixar release oficial do vmagent (checksum conferido)
+  ansible.builtin.get_url:
+    url: "https://github.com/VictoriaMetrics/VictoriaMetrics/releases/download/{{ vmagent_version }}/vmutils-linux-{{ vmagent_arch }}-{{ vmagent_version }}.tar.gz"
+    checksum: "sha256:https://github.com/VictoriaMetrics/VictoriaMetrics/releases/download/{{ vmagent_version }}/vmutils-linux-{{ vmagent_arch }}-{{ vmagent_version }}_checksums.txt"
+    dest: "/opt/vmagent/{{ vmagent_version }}/vmutils.tar.gz"
+    mode: "0644"
+
+- name: Extrair vmagent-prod
+  ansible.builtin.unarchive:
+    src: "/opt/vmagent/{{ vmagent_version }}/vmutils.tar.gz"
+    dest: "/opt/vmagent/{{ vmagent_version }}"
+    remote_src: true
+    include: [vmagent-prod]
+    creates: "/opt/vmagent/{{ vmagent_version }}/vmagent-prod"
+
+- name: Diretório da config do vmagent
+  ansible.builtin.file:
+    path: /etc/vmagent
+    state: directory
+    mode: "0755"
+
+# relido a cada 1 min (-promscrape.configCheckInterval), não precisa de restart
+- name: Config de scrape do vmagent
+  ansible.builtin.copy:
+    dest: /etc/vmagent/scrape.yml
+    mode: "0644"
+    content: |
+      global:
+        scrape_interval: 30s
+      scrape_configs:
+        - job_name: node-exporter
+          static_configs:
+            - targets: ["127.0.0.1:9100"]
+
+- name: Serviço systemd do vmagent
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/vmagent.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=vmagent (métricas do host para o VictoriaMetrics)
+      Wants=network-online.target
+      After=network-online.target
+
+      [Service]
+      DynamicUser=yes
+      StateDirectory=vmagent
+      ExecStart=/opt/vmagent/{{ vmagent_version }}/vmagent-prod \
+        -promscrape.config=/etc/vmagent/scrape.yml \
+        -promscrape.configCheckInterval=1m \
+        -remoteWrite.url={{ victoriametrics_write_url }} \
+        -remoteWrite.label=instance={{ inventory_hostname }} \
+        -remoteWrite.tmpDataPath=/var/lib/vmagent \
+        -httpListenAddr=127.0.0.1:8429
+      Restart=always
+
+      [Install]
+      WantedBy=multi-user.target
+  notify: Restart vmagent
+
+- name: vmagent ligado e no boot
+  ansible.builtin.systemd_service:
+    name: vmagent
+    state: started
+    enabled: true
+    daemon_reload: true
