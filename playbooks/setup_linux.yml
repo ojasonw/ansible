@@ -57,6 +57,13 @@
     #     - golang
     #   when: blackbox_service | default(false) | bool
 
+    # node-exporter + vmagent nativos para VMs sem k3s (as com k3s usam infra/node-exporter
+    # no homelab-gitops). Ligar por host com `monitoring_agent: true` no inventário.
+    - role: monitoring_agent
+      tags:
+        - monitoring_agent
+      when: monitoring_agent | default(false) | bool
+
     - role: blackbox-exporter
       tags:
         - blackbox_exporter
