@@ -40,6 +40,24 @@
 
   tasks:
     # ── k3s ──────────────────────────────────────────────────────────────
+    - name: "Cria /etc/rancher/k3s"
+      ansible.builtin.file:
+        path: /etc/rancher/k3s
+        state: directory
+        mode: "0755"
+
+    - name: "Mirror do Docker Hub pro containerd do k3s"
+      ansible.builtin.copy:
+        dest: /etc/rancher/k3s/registries.yaml
+        mode: "0644"
+        content: |
+          # containerd não completa o TLS com registry-1.docker.io a partir da LAN;
+          # puxa pelo mirror do Google e só cai no Docker Hub se o mirror não tiver a imagem
+          mirrors:
+            docker.io:
+              endpoint:
+                - https://mirror.gcr.io
+
     - name: "Instala k3s"
       ansible.builtin.shell: >
         curl -sfL https://get.k3s.io |
