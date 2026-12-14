@@ -8,7 +8,7 @@ Playbooks para provisionar hosts Linux e bootstrapar clusters k3s + ArgoCD isola
 ansible/
 ├── inventory/hosts.yml       # hosts do homelab
 ├── playbooks/
-│   ├── setup_linux.yml       # Docker, users, node-exporter, vmagent
+│   ├── setup_linux.yml       # Docker, users, utils; node-exporter + vmagent com monitoring_agent: true
 │   ├── setup-k3s.yml         # k3s standalone + ArgoCD + bootstrap GitOps
 │   └── get_argocd_pass.yml   # exibe senha inicial do ArgoCD
 └── roles/                    # roles usadas pelos playbooks
@@ -56,7 +56,9 @@ ansible-playbook -i inventory/hosts.yml playbooks/setup_linux.yml \
   -l <host> --ask-become-pass
 ```
 
-Tags disponíveis: `users`, `utils`, `docker`, `node_exporter`, `vmagent`, `golang`, `blackbox_exporter`
+Tags disponíveis: `users`, `utils`, `docker`, `monitoring_agent`, `golang`, `blackbox_exporter`
+
+`monitoring_agent` (node-exporter + vmagent nativos, para VMs sem k3s) só roda em hosts com `monitoring_agent: true` no inventário.
 
 ### 3. Bootstrapar k3s + ArgoCD
 

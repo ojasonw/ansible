@@ -44,14 +44,6 @@
           registry-mirrors:
             - https://mirror.gcr.io
 
-    # - role: ansible-node-exporter
-    #   tags:
-    #     - node_exporter
-  
-    # - role: vmagent
-    #   tags:
-    #     - vmagent
-
     # - role: golang
     #   tags:
     #     - golang
